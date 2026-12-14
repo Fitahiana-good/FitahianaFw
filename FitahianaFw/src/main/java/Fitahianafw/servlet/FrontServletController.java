@@ -20,10 +20,15 @@ import Fitahianafw.servlet.listener.FrontServletContextListener;
 @jakarta.servlet.annotation.MultipartConfig(maxFileSize = 10 * 1024 * 1024, maxRequestSize = 11 * 1024 * 1024, fileSizeThreshold = 1024 * 1024)
 public class FrontServletController extends HttpServlet {
     private UrlProcessor urlProcessor;
+    private String userSessionKey;
+    private String roleSessionKey;
+    private final AuthenticationChecker authenticationChecker = new AuthenticationChecker();
 
     @Override
     public void init() throws ServletException {
         urlProcessor = (UrlProcessor) getServletContext().getAttribute(FrontServletContextListener.URL_PROCESSOR_ATTR);
+        userSessionKey = (String)getServletContext().getAttribute(FrontServletContextListener.USER_SESSION_KEY_ATTR);
+        roleSessionKey = (String)getServletContext().getAttribute(FrontServletContextListener.ROLE_SESSION_KEY_ATTR);
         if (urlProcessor == null) {
             throw new ServletException("UrlProcessor introuvable dans le ServletContext");
         }
@@ -58,6 +63,11 @@ public class FrontServletController extends HttpServlet {
         response.setContentType("text/html;charset=UTF-8");
         try {
             request.setCharacterEncoding("UTF-8");
+            UrlKey url = new UrlKey(getRequestedUrl(request),UrlHTTPMethod.buildUrlHTTPMethod(request.getMethod()));
+            int accessStatus=authenticationChecker.checkStatus(urlProcessor,url,request,userSessionKey,roleSessionKey);
+            if(accessStatus != HttpServletResponse.SC_OK){
+                response.sendError(accessStatus,accessStatus==401?"Connexion requise":"Rôle insuffisant");return;
+            }
             if (request.getContentType() != null && request.getContentType().toLowerCase(java.util.Locale.ROOT).startsWith("multipart/form-data")) {
                 try { request.getParts(); }
                 catch (IllegalStateException e) { response.sendError(413,"Fichier ou requête trop volumineux"); return; }

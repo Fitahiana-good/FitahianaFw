@@ -19,11 +19,21 @@ public final class ParameterBinder {
             throws ReflectiveOperationException, ServletException, IOException {
         Parameter[] parameters = method.getParameters();
         Object[] arguments = new Object[parameters.length];
+        Fitahianafw.model.MySession sessionData = null;
         for (int i = 0; i < parameters.length; i++) {
             Parameter parameter = parameters[i];
             Class<?> type = parameter.getType();
             if (type == HttpServletRequest.class) {
                 arguments[i] = request;
+                continue;
+            }
+            if (type == jakarta.servlet.http.HttpSession.class) {
+                arguments[i] = request == null ? null : request.getSession();
+                continue;
+            }
+            if (type == Fitahianafw.model.MySession.class) {
+                if(sessionData == null) sessionData = SessionSupport.read(request);
+                arguments[i] = sessionData;
                 continue;
             }
             if (type == Part.class) {

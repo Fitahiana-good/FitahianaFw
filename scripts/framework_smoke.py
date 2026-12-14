@@ -64,6 +64,34 @@ def run_checks(base, stage, work):
         call("/upload", payload, status=413, content_type="multipart/form-data; boundary=" + boundary)
         assert len(list((work / "uploads").iterdir())) == 2
         print("OK : sprint 9, upload direct/DTO, stockage, absence de fichier et limite 10 Mio")
+    if stage >= 10:
+        call("/session/profil", status=401)
+        call("/session/admin", status=401)
+        member_cookies, admin_cookies = http.cookiejar.CookieJar(), http.cookiejar.CookieJar()
+        member = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(member_cookies))
+        admin = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(admin_cookies))
+        call("/session", client=member)
+        before = next(c.value for c in member_cookies if c.name == "JSESSIONID")
+        call("/session/connexion", {"utilisateur": "Aina <script>", "role": "membre"}, client=member)
+        after = next(c.value for c in member_cookies if c.name == "JSESSIONID")
+        assert before != after
+        body, _ = call("/session/profil", client=member)
+        assert json.loads(body) == {"utilisateur": "Aina <script>"}
+        body, _ = call("/session/raw", client=member)
+        assert json.loads(body) == {"utilisateur": "Aina <script>"}
+        assert "&lt;script&gt;" in call("/session", client=member)[0]
+        call("/session/admin", client=member, status=403)
+        call("/session/connexion", {"utilisateur": "Docteur", "role": "admin"}, client=admin)
+        body, _ = call("/session/admin", client=admin)
+        assert json.loads(body) == {"utilisateur": "Docteur", "role": "admin"}
+        assert json.loads(call("/session/profil", client=member)[0])["utilisateur"] == "Aina <script>"
+        call("/session/deconnexion", {}, client=member)
+        call("/session/profil", client=member, status=401)
+        assert json.loads(call("/session/admin", client=admin)[0])["utilisateur"] == "Docteur"
+        call("/session/deconnexion", {}, client=admin)
+        call("/session/admin", client=admin, status=401)
+        print("OK : sprint 10, persistance et isolation des sessions, rotation d’ID, rôles et déconnexion")
+
 
 
 

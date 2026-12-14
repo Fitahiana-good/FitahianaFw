@@ -52,7 +52,13 @@ public class UrlProcessor implements AnnotatedClassesProcessor {
         }
         UrlControllerMap mapping = urlMappings.get(url);
         Object[] arguments = ParameterBinder.resolveArguments(mapping.getReflectMethod(), request);
-        return mapping.getReflectMethod().invoke(mapping.getPrototypeSeed(), arguments);
+        Object result = mapping.getReflectMethod().invoke(mapping.getPrototypeSeed(), arguments);
+        java.util.Set<Object> synchronizedSessions = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for(Object argument : arguments) {
+            if(argument instanceof Fitahianafw.model.MySession data && synchronizedSessions.add(data))
+                Fitahianafw.util.SessionSupport.sync(data,request);
+        }
+        return result;
     }
 
     public List<Class<?>> getControllerClasses() {

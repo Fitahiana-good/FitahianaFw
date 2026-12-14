@@ -42,3 +42,35 @@ Le servlet déclare `@MultipartConfig` : 10 Mio par fichier et 11 Mio par requê
 ```sh
 TOMCAT_HOME=/chemin/vers/tomcat python3 scripts/framework_smoke.py --stage 9
 ```
+
+## Sprint 10 — Sessions, authentification et rôles
+
+Le framework injecte `HttpSession` ou `Fitahianafw.model.MySession` dans les méthodes des contrôleurs. `MySession` expose `getAttribute`, `setAttribute`, `removeAttribute`, `getSessionData`, `destroy` et `isDestroyed`. Après un retour réussi du contrôleur, ses modifications sont reportées sur la session HTTP ; les données des autres utilisateurs restent isolées. La synchronisation conserve les changements sans rapport apportés par une autre requête.
+
+Le listener de contexte initialise un registre concurrent de sessions. `SessionLifecycleListener` retire les sessions expirées ou invalidées et suit les changements d'identifiant. Le déclarer explicitement dans `web.xml` lorsque `metadata-complete="true"`, comme dans l'exemple fourni.
+
+```java
+@UrlMapping("/profil")
+@Authentification
+public ApiResponse profil(MySession session) {
+    return ApiResponse.ok(Map.of("nom", session.getAttribute("utilisateur")));
+}
+
+@UrlMapping("/admin")
+@Role({"admin", "gestionnaire"})
+public ApiResponse administration(MySession session) {
+    return ApiResponse.ok(Map.of("autorise", true));
+}
+```
+
+`@Authentification` exige une session contenant l'utilisateur. `@Role` exige aussi la connexion, puis un rôle parmi les valeurs indiquées. Le contrôle se fait avant l'invocation du contrôleur : 401 sans utilisateur, 403 avec un rôle insuffisant. Les routes sans annotation restent publiques ; une route inconnue garde son statut 404.
+
+Les clés de session sont configurables dans les paramètres de contexte `auth.user-session-key` et `auth.role-session-key`. Par défaut, elles valent `utilisateur` et `role`, ce qui conserve le fonctionnement des anciennes applications. L'application de démonstration déclare ces clés explicitement.
+
+L'exemple `/session` permet de simuler une connexion comme membre ou admin, puis de tester `/session/profil`, `/session/admin` et `/session/raw`. Le formulaire de démonstration choisit librement le rôle pour tester le framework ; une application réelle doit vérifier ses identifiants et charger le rôle côté serveur. L'exemple renouvelle l'identifiant de session à la connexion et invalide la session à la déconnexion. Il ne se substitue pas au module métier d'authentification du projet Santé, qui reste sur sa branche.
+
+```sh
+TOMCAT_HOME=/chemin/vers/tomcat python3 scripts/framework_smoke.py --stage 10
+```
+
+Cette vérification inclut les sprints 8 et 9, puis les sessions entre plusieurs requêtes, deux utilisateurs isolés, les refus 401/403, l'accès admin et la déconnexion.

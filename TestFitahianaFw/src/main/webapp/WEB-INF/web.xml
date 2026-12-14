@@ -12,6 +12,10 @@
         <param-value>test.controller</param-value>
     </context-param>
 
+    <context-param><param-name>auth.user-session-key</param-name><param-value>utilisateur</param-value></context-param>
+    <context-param><param-name>auth.role-session-key</param-name><param-value>role</param-value></context-param>
+    <listener><listener-class>Fitahianafw.servlet.listener.SessionLifecycleListener</listener-class></listener>
+
     <listener>
         <listener-class>Fitahianafw.servlet.listener.FrontServletContextListener</listener-class>
     </listener>
@@ -31,4 +35,9 @@
         <servlet-name>FrontServletController</servlet-name>
         <url-pattern>/</url-pattern>
     </servlet-mapping>
+    <session-config>
+        <session-timeout>30</session-timeout>
+        <cookie-config><http-only>true</http-only></cookie-config>
+        <tracking-mode>COOKIE</tracking-mode>
+    </session-config>
 </web-app>
