@@ -81,6 +81,10 @@ public class FrontServletController extends HttpServlet {
 
     private void forwardToView(HttpServletRequest request, HttpServletResponse response, ModelView modelView)
             throws ServletException, IOException {
+        if (modelView.isRedirect()) {
+            response.sendRedirect(request.getContextPath() + modelView.getViewName());
+            return;
+        }
         for (Map.Entry<String, Object> entry : modelView.getData().entrySet()) {
             request.setAttribute(entry.getKey(), entry.getValue());
         }

@@ -2,3 +2,10 @@
 .idea/
 .vscode/
 *.iml
+
+# Données et configuration locale Santé
+*.mv.db
+*.trace.db
+.env
+.env.*
+**/__pycache__/

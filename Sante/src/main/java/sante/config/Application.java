@@ -1,0 +1,22 @@
+package sante.config;
+
+import sante.repository.*;
+import sante.service.*;
+
+public class Application {
+  public static final String KEY = Application.class.getName();
+  public final UtilisateurService users;
+  public final AuthService auth;
+  public final PatientService patients;
+
+  public Application(Database db) {
+    var repository = new UtilisateurRepository(db);
+    users = new UtilisateurService(repository);
+    auth = new AuthService(users);
+    patients = new PatientService(repository);
+  }
+
+  public static Application get(jakarta.servlet.http.HttpServletRequest request) {
+    return (Application) request.getServletContext().getAttribute(KEY);
+  }
+}

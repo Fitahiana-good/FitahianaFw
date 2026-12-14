@@ -82,6 +82,16 @@ class FrameworkTest {
     }
 
     @Test
+    void modelViewSupportsLocalRedirects() {
+        ModelView view = ModelView.redirect("/home");
+        assertTrue(view.isRedirect());
+        assertEquals("/home", view.getViewName());
+        assertThrows(IllegalArgumentException.class, () -> ModelView.redirect("//outside.test"));
+        assertThrows(IllegalArgumentException.class, () -> ModelView.redirect("https://outside.test"));
+        assertThrows(IllegalArgumentException.class, () -> ModelView.redirect("/home\r\nX-Test: bad"));
+    }
+
+    @Test
     void rejectsUnknownRoute() throws Exception {
         UrlProcessor processor = processorWith(StringController.class);
 

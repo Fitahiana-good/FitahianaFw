@@ -5,6 +5,7 @@ import java.util.Map;
 
 public class ModelView {
     private String viewName;
+    private boolean redirect;
     private Map<String, Object> data;
 
     public ModelView() {
@@ -19,6 +20,18 @@ public class ModelView {
         this.viewName = viewName;
         setData(data);
     }
+
+    public static ModelView redirect(String path) {
+        if (path == null || !path.startsWith("/") || path.startsWith("//")
+                || path.contains("\\") || path.contains("\r") || path.contains("\n")) {
+            throw new IllegalArgumentException("La redirection doit être un chemin local absolu");
+        }
+        ModelView view = new ModelView(path);
+        view.redirect = true;
+        return view;
+    }
+
+    public boolean isRedirect() { return redirect; }
 
     public String getViewName() {
         return viewName;

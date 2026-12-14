@@ -1,0 +1,43 @@
+<?xml version="1.0" ?>
+<web-app xmlns="https://jakarta.ee/xml/ns/jakartaee" version="6.0" metadata-complete="true">
+    <display-name>Santé — Sprint 1</display-name>
+    <context-param>
+        <param-name>CONTROLLER_PACKAGE</param-name>
+        <param-value>sante.controller</param-value>
+    </context-param>
+    <listener>
+        <listener-class>sante.config.ApplicationListener</listener-class>
+    </listener>
+    <listener>
+        <listener-class>Fitahianafw.servlet.listener.FrontServletContextListener</listener-class>
+    </listener>
+    <filter>
+        <filter-name>security</filter-name>
+        <filter-class>sante.security.SecurityFilter</filter-class>
+    </filter>
+    <filter-mapping>
+        <filter-name>security</filter-name>
+        <url-pattern>/*</url-pattern>
+        <dispatcher>REQUEST</dispatcher>
+    </filter-mapping>
+    <servlet>
+        <servlet-name>front</servlet-name>
+        <servlet-class>Fitahianafw.servlet.FrontServletController</servlet-class>
+        <load-on-startup>1</load-on-startup>
+    </servlet>
+    <servlet-mapping>
+        <servlet-name>front</servlet-name>
+        <url-pattern>/</url-pattern>
+    </servlet-mapping>
+    <session-config>
+        <session-timeout>30</session-timeout>
+        <cookie-config>
+            <http-only>true</http-only>
+        </cookie-config>
+        <tracking-mode>COOKIE</tracking-mode>
+    </session-config>
+    <error-page>
+        <error-code>403</error-code>
+        <location>/WEB-INF/views/forbidden.jsp</location>
+    </error-page>
+</web-app>
