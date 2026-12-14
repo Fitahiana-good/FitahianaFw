@@ -39,11 +39,14 @@ public class UrlProcessor implements AnnotatedClassesProcessor {
     }
 
     public Object executeRequest(UrlKey url) throws UrlNotSupportedException, ReflectiveOperationException {
-        return executeRequest(url, null);
+        try { return executeRequest(url, null); }
+        catch (jakarta.servlet.ServletException | java.io.IOException e) {
+            throw new IllegalStateException("Lecture du fichier impossible", e);
+        }
     }
 
     public Object executeRequest(UrlKey url, HttpServletRequest request)
-            throws UrlNotSupportedException, ReflectiveOperationException {
+            throws UrlNotSupportedException, ReflectiveOperationException, jakarta.servlet.ServletException, java.io.IOException {
         if (!urlMappings.containsKey(url)) {
             throw new UrlNotSupportedException(url, urlMappings);
         }

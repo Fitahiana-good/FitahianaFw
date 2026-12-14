@@ -30,3 +30,15 @@ TOMCAT_HOME=/chemin/vers/tomcat python3 scripts/framework_smoke.py --stage 8
 ```
 
 Les fonctionnalités ajoutées après le sprint 7 sont adaptées de l'archive de référence NyAinaFw fournie, en conservant l'identité et la structure de FitahianaFw. Aucun script de déploiement ni dépôt distant de l'archive n'est utilisé.
+
+## Sprint 9 — Upload de fichiers
+
+Le binding injecte un `jakarta.servlet.http.Part` dans un paramètre de contrôleur ou un champ de DTO. Pour un DTO `document`, les noms `document.titre` / `document.fichier` sont prioritaires ; les noms simples `titre` / `fichier` restent acceptés.
+
+L'exemple `/upload` propose les deux formulaires `multipart/form-data`. Le stockage utilise un nom UUID avec l'extension `.upload`, hors du répertoire web. Le chemin fourni par le navigateur n'est jamais utilisé pour écrire sur le serveur. Choisir le répertoire avec le paramètre de contexte `UPLOAD_DIR`, ou avec la variable `FITAHIANA_UPLOAD_DIR` ; sinon, le stockage utilise `${java.io.tmpdir}/fitahianafw-uploads`.
+
+Le servlet déclare `@MultipartConfig` : 10 Mio par fichier et 11 Mio par requête. Si `web.xml` utilise `metadata-complete="true"`, déclarer aussi `<multipart-config>` sur le servlet, comme dans l'application de démonstration. Une requête trop volumineuse répond 413 ; un multipart invalide répond 400. Le contrôleur traite l'absence de fichier sans erreur serveur.
+
+```sh
+TOMCAT_HOME=/chemin/vers/tomcat python3 scripts/framework_smoke.py --stage 9
+```

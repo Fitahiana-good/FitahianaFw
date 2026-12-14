@@ -7,13 +7,16 @@ import java.lang.reflect.Modifier;
 
 import Fitahianafw.err.ParameterBindingException;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.Part;
+import jakarta.servlet.ServletException;
+import java.io.IOException;
 
 public final class ParameterBinder {
     private ParameterBinder() {
     }
 
     public static Object[] resolveArguments(Method method, HttpServletRequest request)
-            throws ReflectiveOperationException {
+            throws ReflectiveOperationException, ServletException, IOException {
         Parameter[] parameters = method.getParameters();
         Object[] arguments = new Object[parameters.length];
         for (int i = 0; i < parameters.length; i++) {
@@ -23,8 +26,12 @@ public final class ParameterBinder {
                 arguments[i] = request;
                 continue;
             }
+            if (type == Part.class) {
+                arguments[i] = readPart(request, parameter.getName());
+                continue;
+            }
             if (!isSimpleType(type)) {
-                arguments[i] = fillObject(type, request);
+                arguments[i] = fillObject(type, parameter.getName(), request);
                 continue;
             }
             if (!parameter.isNamePresent()) {
@@ -37,8 +44,8 @@ public final class ParameterBinder {
         return arguments;
     }
 
-    private static Object fillObject(Class<?> type, HttpServletRequest request)
-            throws ReflectiveOperationException {
+    private static Object fillObject(Class<?> type, String prefix, HttpServletRequest request)
+            throws ReflectiveOperationException, ServletException, IOException {
         // Comme dans NathaFw, l'objet doit avoir un constructeur sans argument.
         Object instance = type.getDeclaredConstructor().newInstance();
         for (Class<?> current = type; current != Object.class; current = current.getSuperclass()) {
@@ -47,8 +54,14 @@ public final class ParameterBinder {
                         || Modifier.isFinal(field.getModifiers())) {
                     continue;
                 }
-                // Les noms HTTP correspondent directement aux noms des champs : nom, age, etc.
-                String value = request == null ? null : request.getParameter(field.getName());
+                if (field.getType() == Part.class) {
+                    Part part = readPart(request, prefix + "." + field.getName());
+                    if (part == null) part = readPart(request, field.getName());
+                    if (part != null) { field.setAccessible(true); field.set(instance, part); }
+                    continue;
+                }
+                String value = request == null ? null : request.getParameter(prefix + "." + field.getName());
+                if (value == null && request != null) value = request.getParameter(field.getName());
                 if (value == null) {
                     continue;
                 }
@@ -62,6 +75,12 @@ public final class ParameterBinder {
             }
         }
         return instance;
+    }
+
+    private static Part readPart(HttpServletRequest request, String name) throws IOException, ServletException {
+        if (request == null || request.getContentType() == null
+                || !request.getContentType().toLowerCase(java.util.Locale.ROOT).startsWith("multipart/form-data")) return null;
+        return request.getPart(name);
     }
 
     private static boolean isSimpleType(Class<?> type) {

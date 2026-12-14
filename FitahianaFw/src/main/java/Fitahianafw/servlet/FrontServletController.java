@@ -17,6 +17,7 @@ import Fitahianafw.model.ApiResponse;
 import Fitahianafw.util.JsonSerializer;
 import Fitahianafw.servlet.listener.FrontServletContextListener;
 
+@jakarta.servlet.annotation.MultipartConfig(maxFileSize = 10 * 1024 * 1024, maxRequestSize = 11 * 1024 * 1024, fileSizeThreshold = 1024 * 1024)
 public class FrontServletController extends HttpServlet {
     private UrlProcessor urlProcessor;
 
@@ -29,7 +30,7 @@ public class FrontServletController extends HttpServlet {
     }
 
     private Object executeRequest(HttpServletRequest request)
-            throws UrlNotSupportedException, ReflectiveOperationException {
+            throws UrlNotSupportedException, ReflectiveOperationException, ServletException, IOException {
         String uri = getRequestedUrl(request);
         UrlHTTPMethod method = UrlHTTPMethod.buildUrlHTTPMethod(request.getMethod());
         return urlProcessor.executeRequest(new UrlKey(uri, method), request);
@@ -57,6 +58,11 @@ public class FrontServletController extends HttpServlet {
         response.setContentType("text/html;charset=UTF-8");
         try {
             request.setCharacterEncoding("UTF-8");
+            if (request.getContentType() != null && request.getContentType().toLowerCase(java.util.Locale.ROOT).startsWith("multipart/form-data")) {
+                try { request.getParts(); }
+                catch (IllegalStateException e) { response.sendError(413,"Fichier ou requête trop volumineux"); return; }
+                catch (ServletException e) { response.sendError(400,"Formulaire multipart invalide"); return; }
+            }
             Object result = executeRequest(request);
             if (result instanceof ApiResponse api) {
                 String json = JsonSerializer.toJson(api.getData());

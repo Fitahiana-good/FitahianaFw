@@ -43,6 +43,28 @@ def run_checks(base, stage, work):
     body, _ = call("/api/objet?nom=Aina&age=20")
     assert json.loads(body)["nom"] == "Aina"
     print("OK : sprint 8, API JSON et régressions des sprints 1 à 7")
+    if stage >= 9:
+        def multipart(path, title_key, file_key, content, filename="../../payload.jsp"):
+            boundary = "fitahiana-boundary"
+            payload = (f'--{boundary}\r\nContent-Disposition: form-data; name="{title_key}"\r\n\r\nRapport <script>\r\n'
+                       f'--{boundary}\r\nContent-Disposition: form-data; name="{file_key}"; filename="{filename}"\r\nContent-Type: application/octet-stream\r\n\r\n').encode() + content + f'\r\n--{boundary}--\r\n'.encode()
+            return call(path, payload, content_type="multipart/form-data; boundary=" + boundary)
+        assert "Upload" in call("/upload")[0]
+        body, _ = multipart("/upload", "titre", "fichier", b"direct-file")
+        assert "Fichier enregistré" in body and "&lt;script&gt;" in body
+        body, _ = multipart("/upload/objet", "document.titre", "document.fichier", b"dto-file")
+        assert "Fichier enregistré" in body
+        files = list((work / "uploads").iterdir())
+        assert len(files) == 2 and all(file.suffix == ".upload" for file in files)
+        assert {file.read_bytes() for file in files} == {b"direct-file", b"dto-file"}
+        body, _ = multipart("/upload", "titre", "fichier", b"", "")
+        assert "Choisissez un fichier" in body
+        boundary = "large-file"
+        payload = (f'--{boundary}\r\nContent-Disposition: form-data; name="fichier"; filename="large.bin"\r\n\r\n').encode() + b"x" * (10 * 1024 * 1024 + 1) + f'\r\n--{boundary}--\r\n'.encode()
+        call("/upload", payload, status=413, content_type="multipart/form-data; boundary=" + boundary)
+        assert len(list((work / "uploads").iterdir())) == 2
+        print("OK : sprint 9, upload direct/DTO, stockage, absence de fichier et limite 10 Mio")
+
 
 
 def main():
@@ -60,7 +82,7 @@ def main():
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
-    (work / "conf/server.xml").write_text(f'<Server port="-1"><Service name="Catalina"><Connector address="127.0.0.1" port="{port}" protocol="HTTP/1.1"/><Engine name="Catalina" defaultHost="localhost"><Host name="localhost" appBase="webapps" unpackWARs="true" autoDeploy="false"/></Engine></Service></Server>')
+    (work / "conf/server.xml").write_text(f'<Server port="-1"><Service name="Catalina"><Connector address="127.0.0.1" port="{port}" protocol="HTTP/1.1" maxSwallowSize="-1"/><Engine name="Catalina" defaultHost="localhost"><Host name="localhost" appBase="webapps" unpackWARs="true" autoDeploy="false"/></Engine></Service></Server>')
     shutil.copy(args.build_root / "TestFitahianaFw/target/TestFitahianaFw.war", work / "webapps/TestFitahianaFw.war")
     env = dict(os.environ, CATALINA_HOME=str(home), CATALINA_BASE=str(work), FITAHIANA_UPLOAD_DIR=str(work / "uploads"))
     with (work / "logs/test.log").open("w") as log:
