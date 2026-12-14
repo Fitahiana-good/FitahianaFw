@@ -7,6 +7,23 @@ import test.model.Personne;
 
 @Controller
 public class TestController {
+    @UrlMapping("/api/test")
+    public Fitahianafw.model.ApiResponse apiTest() {
+        return Fitahianafw.model.ApiResponse.ok(java.util.Map.of("message", "Bonjour depuis l’API", "nomFramework", "FitahianaFw"));
+    }
+
+    @UrlMapping("/api/primitives")
+    public Fitahianafw.model.ApiResponse apiPrimitives(String nom, int age, boolean actif, Double note) {
+        java.util.Map<String,Object> data = new java.util.LinkedHashMap<>();
+        data.put("nom",nom); data.put("age",age); data.put("actif",actif); data.put("note",note);
+        return Fitahianafw.model.ApiResponse.ok(data);
+    }
+
+    @UrlMapping("/api/objet")
+    public Fitahianafw.model.ApiResponse apiObjet(Personne personne) {
+        return Fitahianafw.model.ApiResponse.ok(personne);
+    }
+
 
     @UrlMapping("/test")
     public ModelView test() {

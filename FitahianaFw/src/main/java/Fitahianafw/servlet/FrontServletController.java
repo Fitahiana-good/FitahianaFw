@@ -13,6 +13,8 @@ import Fitahianafw.mapping.UrlHTTPMethod;
 import Fitahianafw.mapping.UrlKey;
 import Fitahianafw.mapping.UrlProcessor;
 import Fitahianafw.model.ModelView;
+import Fitahianafw.model.ApiResponse;
+import Fitahianafw.util.JsonSerializer;
 import Fitahianafw.servlet.listener.FrontServletContextListener;
 
 public class FrontServletController extends HttpServlet {
@@ -56,7 +58,12 @@ public class FrontServletController extends HttpServlet {
         try {
             request.setCharacterEncoding("UTF-8");
             Object result = executeRequest(request);
-            if (result instanceof ModelView modelView) {
+            if (result instanceof ApiResponse api) {
+                String json = JsonSerializer.toJson(api.getData());
+                response.setStatus(api.getStatus());
+                response.setContentType("application/json;charset=UTF-8");
+                response.getWriter().write(json);
+            } else if (result instanceof ModelView modelView) {
                 forwardToView(request, response, modelView);
             } else if (result == null) {
                 writeHtml(response, "Exécution réussie",
