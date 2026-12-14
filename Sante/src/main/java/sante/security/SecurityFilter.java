@@ -21,8 +21,32 @@ public class SecurityFilter implements Filter {
     response.setHeader(
         "Content-Security-Policy",
         "default-src 'self'; style-src 'self' 'unsafe-inline'; form-action 'self'; frame-ancestors"
-            + " 'none'; base-uri 'self'");
+            + " 'none'; base-uri 'self'; img-src 'self' "
+            + Application.get(request).cdn.origin());
     String path = request.getRequestURI().substring(request.getContextPath().length());
+    if (path.startsWith("/api/")) {
+      String expected = System.getenv("SANTE_API_TOKEN");
+      if (expected == null || expected.length() < 32) {
+        apiError(response, 503, "API non configurée.");
+        return;
+      }
+      String supplied = request.getHeader("Authorization");
+      if (supplied == null
+          || !MessageDigest.isEqual(
+              ("Bearer " + expected).getBytes(StandardCharsets.UTF_8),
+              supplied.getBytes(StandardCharsets.UTF_8))) {
+        response.setHeader("WWW-Authenticate", "Bearer");
+        apiError(response, 401, "Authentification API requise.");
+        return;
+      }
+      if (!"GET".equals(request.getMethod())) {
+        response.setHeader("Allow", "GET");
+        apiError(response, 405, "Méthode non autorisée.");
+        return;
+      }
+      chain.doFilter(request, response);
+      return;
+    }
     HttpSession session = request.getSession();
     if (session.getAttribute("csrf") == null)
       session.setAttribute("csrf", UUID.randomUUID().toString());
@@ -52,5 +76,12 @@ public class SecurityFilter implements Filter {
       }
     }
     chain.doFilter(request, response);
+  }
+
+  private void apiError(HttpServletResponse response, int status, String error) throws IOException {
+    var json = sante.helper.Json.error(status, error);
+    response.setStatus(json.status());
+    response.setContentType("application/json;charset=UTF-8");
+    response.getWriter().write(json.body());
   }
 }

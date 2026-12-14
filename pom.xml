@@ -9,5 +9,6 @@
         <module>FitahianaFw</module>
         <module>TestFitahianaFw</module>
         <module>Sante</module>
+        <module>PatientQrWorker</module>
     </modules>
 </project>

@@ -8,6 +8,9 @@ public class Application {
   public final UtilisateurService users;
   public final AuthService auth;
   public final PatientService patients;
+  public final sante.helper.CdnUrlBuilder cdn =
+      new sante.helper.CdnUrlBuilder(
+          System.getenv().getOrDefault("SANTE_CDN_BASE_URL", "http://localhost:8081"));
 
   public Application(Database db) {
     var repository = new UtilisateurRepository(db);

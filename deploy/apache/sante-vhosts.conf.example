@@ -1,0 +1,39 @@
+# À inclure dans la configuration Apache 2.4 avec mod_rewrite, mod_headers,
+# mod_mime, mod_authz_core et un gestionnaire PHP 8 configuré (module ou FPM).
+# Variables d'environnement du processus Apache :
+# SANTE_QR_ROOT=/chemin/absolu/qr
+# SANTE_PHP_ROOT=/chemin/absolu/FitahianaFw/PatientPortal/public
+# SANTE_API_BASE_URL=http://127.0.0.1:8080/Sante
+# SANTE_API_TOKEN=<même secret que Tomcat et le programme autonome>
+# Ne pas ajouter Listen si ces ports sont déjà déclarés ailleurs.
+Listen 8081
+Listen 7777
+
+<VirtualHost *:8081>
+    ServerName cdn.sante.local
+    DocumentRoot "${SANTE_QR_ROOT}"
+    <Directory "${SANTE_QR_ROOT}">
+        Options -Indexes -ExecCGI
+        AllowOverride None
+        Require all granted
+        AddType image/jpeg .jpeg
+        <FilesMatch "^(?![0-9]+-qrcode\.jpeg$)">
+            Require all denied
+        </FilesMatch>
+        Header always set X-Content-Type-Options "nosniff"
+    </Directory>
+</VirtualHost>
+
+<VirtualHost *:7777>
+    ServerName php.sante.local
+    DocumentRoot "${SANTE_PHP_ROOT}"
+    PassEnv SANTE_API_BASE_URL SANTE_API_TOKEN
+    <Directory "${SANTE_PHP_ROOT}">
+        Options -Indexes
+        AllowOverride None
+        Require all granted
+        RewriteEngine On
+        RewriteRule ^patient/([1-9][0-9]*)/?$ index.php [END]
+        # Le gestionnaire PHP doit être configuré par votre installation Apache.
+    </Directory>
+</VirtualHost>

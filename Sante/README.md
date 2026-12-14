@@ -63,3 +63,7 @@ python3 Sante/tests/http_smoke.py
 ```
 
 Le script crée un patient temporaire, vérifie les deux parcours et les refus d'accès, puis supprime le patient.
+
+## Sprint 2
+
+API patients, génération périodique de QR JPEG, consultation PHP et affichage depuis un CDN Apache : voir [le guide de configuration Sprint 2](../deploy/SPRINT2.md).
