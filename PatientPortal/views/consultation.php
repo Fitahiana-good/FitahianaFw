@@ -1,0 +1,5 @@
+<section><h2>Consultation du <?= escape(str_replace('T', ' ', $consultation['dateHeure'])) ?></h2>
+<dl><dt>Médecin</dt><dd><?= escape($consultation['medecin']['nom']) ?> · <?= escape($consultation['medecin']['specialite']) ?></dd><dt>Établissement</dt><dd><?= escape($consultation['etablissement']['nom']) ?> · <?= escape($consultation['etablissement']['adresse']) ?></dd></dl>
+<h3>Paramètres</h3><dl><?php foreach ($consultation['parametres'] as $p): ?><dt><?= escape($p['libelle']) ?></dt><dd><?= escape($p['valeur']) ?> <?= escape($p['unite']) ?></dd><?php endforeach ?></dl>
+<h3>Ordonnance</h3><?php if ($consultation['ordonnance']['lignes'] === []): ?><p>Aucune prescription.</p><?php else: ?><div class="table-wrap"><table><thead><tr><th>Médicament</th><th>Posologie</th><th>Jours</th></tr></thead><tbody><?php foreach ($consultation['ordonnance']['lignes'] as $ligne): ?><tr><td><?= escape($ligne['medicament']['libelle']) ?></td><td class="posologie"><?= escape($ligne['posologie']) ?></td><td><?= $ligne['nombreJours'] ?></td></tr><?php endforeach ?></tbody></table></div><?php endif ?>
+<p><a href="/patient/<?= $id ?>">Retour aux consultations</a></p></section>

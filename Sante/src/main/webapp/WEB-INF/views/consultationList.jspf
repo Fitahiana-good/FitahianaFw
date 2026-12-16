@@ -1,0 +1,4 @@
+<%@ page import="java.util.List,sante.dto.ConsultationSummaryDto" %>
+<section aria-label="Historique des consultations"><h2>Consultations</h2>
+<% List<ConsultationSummaryDto> consultations=(List<ConsultationSummaryDto>)request.getAttribute("consultations"); if(consultations.isEmpty()){ %><p>Aucune consultation enregistrée.</p><% } else { %>
+<table><thead><tr><th>Date et heure</th><th>Médecin</th><th>Établissement</th><th>Détail</th></tr></thead><tbody><% for(var c:consultations){ %><tr><td><%= Html.escape(c.dateHeure().replace('T',' ')) %></td><td><%= Html.escape(c.medecin().nom()) %></td><td><%= Html.escape(c.etablissement().nom()) %></td><td><a href="<%= request.getContextPath() %>/consultations/detail?id=<%= c.id() %>">Voir la consultation</a></td></tr><% } %></tbody></table><% } %></section>

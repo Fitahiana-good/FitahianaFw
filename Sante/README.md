@@ -71,3 +71,7 @@ API patients, génération périodique de QR JPEG, consultation PHP et affichage
 ## Sprint 3
 
 Publication RabbitMQ à la création d'un patient, consumer QR standalone et rattrapage API/CDN séparé : voir [le guide Sprint 3](../deploy/SPRINT3.md). Le module `standalone/qrcommun` partage le générateur entre le consumer et le rattrapage.
+
+## Sprint 4
+
+Consultations, paramètres, ordonnances, catalogues de médicaments/établissements et fiche PHP avec connexion et historique : voir [le guide Sprint 4](../deploy/SPRINT4.md). Les endpoints cliniques demandent désormais une session utilisateur en plus de la clé de service ; `getAll()` reste inchangé pour les QR.

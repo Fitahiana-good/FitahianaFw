@@ -39,10 +39,17 @@ public class SecurityFilter implements Filter {
         apiError(response, 401, "Authentification API requise.");
         return;
       }
-      if (!"GET".equals(request.getMethod())) {
-        response.setHeader("Allow", "GET");
+      String method=path.equals("/api/auth/login") || path.equals("/api/auth/logout")?"POST":"GET";
+      if (!method.equals(request.getMethod())) {
+        response.setHeader("Allow", method);
         apiError(response, 405, "Méthode non autorisée.");
         return;
+      }
+      if(path.equals("/api/patients/findById") || path.equals("/api/patients/consultations")
+          || path.startsWith("/api/consultations/")) {
+        var user=Application.get(request).portalSessions.resolve(request.getHeader("X-Sante-Session"));
+        if(user==null) { apiError(response,401,"Connexion au portail requise."); return; }
+        request.setAttribute("currentUser",user);
       }
       chain.doFilter(request, response);
       return;
@@ -70,7 +77,9 @@ public class SecurityFilter implements Filter {
       }
       session.setAttribute("role", user.getRole());
       request.setAttribute("currentUser", user);
-      if (path.startsWith("/patients") && !"medecin".equals(user.getRole())) {
+      if ((path.startsWith("/patients") || path.startsWith("/consultations")
+          || path.startsWith("/medicaments") || path.startsWith("/etablissements"))
+          && !"medecin".equals(user.getRole())) {
         response.sendError(403, "Accès réservé au médecin.");
         return;
       }

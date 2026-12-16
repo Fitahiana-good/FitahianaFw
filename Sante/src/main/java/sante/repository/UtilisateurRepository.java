@@ -150,6 +150,8 @@ public class UtilisateurRepository {
   }
 
   private RuntimeException failure(SQLException e) {
+    if("23503".equals(e.getSQLState()))
+      return new IllegalArgumentException("Ce patient possède des consultations et ne peut pas être supprimé.");
     if ("23505".equals(e.getSQLState()))
       return new IllegalArgumentException("Cette adresse mail est déjà utilisée.");
     return new IllegalStateException("Erreur de base de données", e);

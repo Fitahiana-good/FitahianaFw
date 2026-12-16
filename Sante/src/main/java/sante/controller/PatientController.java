@@ -12,8 +12,8 @@ public class PatientController {
   @UrlMapping("/api/patients/getAll")
   public Fitahianafw.model.JsonResponse getAll(HttpServletRequest request) {
     var patients =
-        Application.get(request).patients.getAllPatients().stream()
-            .map(sante.dto.PatientApiDto::from)
+        Application.get(request).patientRecords.list().stream()
+            .map(p -> new sante.dto.PatientApiDto(p.utilisateurId(),p.nom(),p.email()))
             .toList();
     return sante.helper.Json.response(200, patients);
   }
@@ -27,10 +27,13 @@ public class PatientController {
     } catch (NumberFormatException e) {
       return sante.helper.Json.error(400, "Identifiant patient invalide.");
     }
-    var patient = Application.get(request).patients.find(patientId);
+    var user=(sante.model.Utilisateur)request.getAttribute("currentUser");
+    if(!"medecin".equals(user.getRole()) && user.getId()!=patientId)
+      return sante.helper.Json.error(403,"Cette fiche ne vous est pas accessible.");
+    var patient = Application.get(request).consultations.findById(patientId);
     return patient == null
         ? sante.helper.Json.error(404, "Patient introuvable.")
-        : sante.helper.Json.response(200, sante.dto.PatientApiDto.from(patient));
+        : sante.helper.Json.response(200, patient);
   }
 
   @UrlMapping("/patients")
@@ -64,6 +67,7 @@ public class PatientController {
         ? missing()
         : new ModelView("/WEB-INF/views/detailPatient")
             .addObject("patient", user)
+            .addObject("consultations", Application.get(request).consultations.findById(id).consultations())
             .addObject("qrCodeUrl", Application.get(request).cdn.patientQrCode(user.getId()));
   }
 
@@ -92,9 +96,13 @@ public class PatientController {
 
   @UrlMapping(value = "/patients/delete", httpMethod = UrlHTTPMethod.POST)
   public ModelView delete(long id, HttpServletRequest request) {
-    return Application.get(request).patients.delete(id)
+    try {
+      return Application.get(request).patients.delete(id)
         ? ModelView.redirect("/patients")
         : missing();
+    } catch(IllegalArgumentException e) {
+      return new ModelView("/WEB-INF/views/message").addObject("error",e.getMessage());
+    }
   }
 
   private ModelView form(Long id, PatientDto dto) {

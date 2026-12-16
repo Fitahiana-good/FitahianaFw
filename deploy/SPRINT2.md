@@ -31,13 +31,13 @@ Déployer le nouveau `Sante.war` puis démarrer Tomcat. La clé doit contenir au
 | `getAll()` | `GET /Sante/api/patients/getAll` |
 | `findById()` | `GET /Sante/api/patients/findById?id=42` |
 
-Les deux routes demandent `Authorization: Bearer <SANTE_API_TOKEN>`. Une session médecin ou patient ne remplace pas ce jeton. Le `getAll` est destiné au programme autonome et le `findById` au portail PHP.
+Les deux routes demandent `Authorization: Bearer <SANTE_API_TOKEN>`. Une session médecin ou patient ne remplace pas ce jeton. Depuis le Sprint 4, `findById` demande aussi une session utilisateur `X-Sante-Session` et inclut l’historique ; `getAll` conserve son contrat initial. Le `getAll` est destiné au programme autonome et le `findById` au portail PHP.
 
 ```json
 [{"id":42,"nom":"Aina","email":"aina@example.test"}]
 ```
 
-`findById` renvoie le même objet, sans tableau. L'identifiant est celui du compte utilisateur patient, comme dans le CRUD du Sprint 1. Aucun médecin, rôle, mot de passe ou hash n'est exposé.
+`findById` renvoie cet objet enrichi de `consultations` depuis le Sprint 4, sans tableau à la racine. L'identifiant est celui du compte utilisateur patient, comme dans le CRUD du Sprint 1. Aucun médecin, rôle, mot de passe ou hash n'est exposé.
 
 Statuts : 200 pour un résultat (dont `[]` si la liste est vide), 400 pour un identifiant invalide, 404 pour un patient absent, 401 pour un jeton absent ou invalide, 405 pour une méthode autre que GET.
 
@@ -50,7 +50,7 @@ export SANTE_API_BASE_URL='http://127.0.0.1:8080/Sante'
 # SANTE_API_TOKEN : même secret que celui de Tomcat, défini à l'étape 2.
 ```
 
-Le document root est `PatientPortal/public`. L'URL `http://localhost:7777/patient/42` appelle `findById` côté serveur et affiche le nom et le mail. Le jeton reste côté serveur. La fiche est consultable par une personne possédant l'URL du QR.
+Le document root est `PatientPortal/public`. L'URL `http://localhost:7777/patient/42` appelle `findById` côté serveur et affiche le nom et le mail. Le jeton reste côté serveur. Depuis le Sprint 4, la fiche exige une connexion avec le compte patient concerné ou un compte médecin ; voir [SPRINT4.md](SPRINT4.md).
 
 La page répond 404 si le patient a été supprimé, 502 si Java est indisponible et 503 si sa configuration est absente. Les valeurs affichées sont échappées en HTML.
 
