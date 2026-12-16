@@ -67,3 +67,7 @@ Le script crée un patient temporaire, vérifie les deux parcours et les refus d
 ## Sprint 2
 
 API patients, génération périodique de QR JPEG, consultation PHP et affichage depuis un CDN Apache : voir [le guide de configuration Sprint 2](../deploy/SPRINT2.md).
+
+## Sprint 3
+
+Publication RabbitMQ à la création d'un patient, consumer QR standalone et rattrapage API/CDN séparé : voir [le guide Sprint 3](../deploy/SPRINT3.md). Le module `standalone/qrcommun` partage le générateur entre le consumer et le rattrapage.

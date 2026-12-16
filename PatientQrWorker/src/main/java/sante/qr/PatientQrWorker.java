@@ -1,157 +1,117 @@
 package sante.qr;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.google.zxing.*;
-import com.google.zxing.client.j2se.MatrixToImageWriter;
-import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
+import com.rabbitmq.client.*;
 import java.io.IOException;
-import java.net.http.*;
-import java.nio.file.*;
-import java.nio.file.attribute.BasicFileAttributes;
-import java.time.Duration;
-import java.util.*;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.concurrent.CountDownLatch;
+import java.util.logging.*;
 
-public class PatientQrWorker {
-  private final WorkerConfig config;
-  private final HttpClient client =
-      HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
-  private final ObjectMapper mapper = new ObjectMapper();
+/** Consumer standalone : aucun polling de l'API ni suppression de fichiers. */
+public class PatientQrWorker implements AutoCloseable {
+  private static final Logger LOG = Logger.getLogger(PatientQrWorker.class.getName());
+  private final QrGenerator generator;
+  private Connection connection;
+  private Channel channel;
+  private String consumerTag;
+  private boolean closed;
 
-  public PatientQrWorker(WorkerConfig config) {
-    this.config = config;
+  public PatientQrWorker(QrGenerator generator) {
+    this.generator = generator;
   }
 
-  public List<Patient> fetch() throws IOException, InterruptedException {
-    var request =
-        HttpRequest.newBuilder(config.getAllUrl())
-            .timeout(Duration.ofSeconds(30))
-            .header("Authorization", "Bearer " + config.token())
-            .header("Accept", "application/json")
-            .GET()
-            .build();
-    var response = client.send(request, HttpResponse.BodyHandlers.ofString());
-    if (response.statusCode() != 200)
-      throw new IOException("L'API getAll a répondu HTTP " + response.statusCode());
-    var patients = mapper.readValue(response.body(), Patient[].class);
-    if (patients == null) throw new IOException("Liste de patients absente");
-    for (var patient : patients)
-      if (patient == null || patient.id() <= 0)
-        throw new IOException("Identifiant patient invalide dans l'API");
-    return Arrays.asList(patients);
+  public synchronized void start(ConsumerConfig config) throws Exception {
+    if (closed) throw new IllegalStateException("Consumer déjà arrêté.");
+    var factory = new ConnectionFactory();
+    factory.setUri(config.amqpUrl());
+    factory.setConnectionTimeout(5000);
+    factory.setRequestedHeartbeat(30);
+    factory.setAutomaticRecoveryEnabled(true);
+    factory.setTopologyRecoveryEnabled(true);
+    connection = factory.newConnection("sante-qrgen");
+    channel = connection.createChannel();
+    channel.queueDeclare(config.queue(), true, false, false, null);
+    channel.basicQos(1);
+    consumerTag = channel.basicConsume(config.queue(), false,
+        (tag, delivery) -> handle(channel, delivery),
+        tag -> LOG.warning("Consumer annulé par le broker : " + tag));
+    LOG.info("Écoute de la file " + config.queue() + " (ack manuel).");
   }
 
-  public boolean generate(Patient patient) throws IOException, WriterException {
-    String url = config.patientUrl(patient.id());
-    Path directory =
-        config
-            .directory()
-            .resolve("patient")
-            .resolve(Long.toString(patient.id()))
-            .resolve("qrcode");
-    Path target = directory.resolve(patient.id() + "-qrcode.jpeg");
-    if (Files.exists(target)) return false;
-    Files.createDirectories(directory);
-    Path temporary = Files.createTempFile(directory, ".qrcode-", ".tmp");
+  synchronized void handle(Channel source, Delivery delivery) throws IOException {
+    if (closed) return; // message non acquitté, remis en file à la fermeture
+    long tag = delivery.getEnvelope().getDeliveryTag();
+    long id;
     try {
-      var matrix =
-          new MultiFormatWriter()
-              .encode(
-                  url,
-                  BarcodeFormat.QR_CODE,
-                  320,
-                  320,
-                  Map.of(
-                      EncodeHintType.CHARACTER_SET,
-                      "UTF-8",
-                      EncodeHintType.MARGIN,
-                      4,
-                      EncodeHintType.ERROR_CORRECTION,
-                      ErrorCorrectionLevel.M));
-      MatrixToImageWriter.writeToPath(matrix, "JPEG", temporary);
-      if (Files.getFileStore(temporary).supportsFileAttributeView("posix")) {
-        Files.setPosixFilePermissions(
-            temporary, java.nio.file.attribute.PosixFilePermissions.fromString("rw-r--r--"));
-      }
-      try {
-        Files.move(temporary, target);
-      } catch (FileAlreadyExistsException e) {
-        return false;
-      }
-      return true;
+      String body = new String(delivery.getBody(), StandardCharsets.UTF_8);
+      if (!body.matches("[1-9][0-9]{0,18}")) throw new NumberFormatException();
+      id = Long.parseLong(body);
+    } catch (NumberFormatException e) {
+      LOG.warning("Message patient invalide : acquitté et ignoré.");
+      source.basicAck(tag, false);
+      return;
+    }
+    System.out.println("Patient reçu : " + id);
+    try {
+      boolean created = generator.generate(id);
+      LOG.info("Patient " + id + (created ? " : QR créé." : " : QR déjà présent."));
+    } catch (Exception e) {
+      LOG.log(Level.SEVERE, "Échec QR patient " + id + " ; utiliser le rattrapage.", e);
+      source.basicNack(tag, false, false);
+      return;
+    }
+    source.basicAck(tag, false);
+  }
+
+  @Override
+  public synchronized void close() {
+    if (closed) return;
+    closed = true;
+    try {
+      if (channel != null && channel.isOpen() && consumerTag != null)
+        channel.basicCancel(consumerTag);
+    } catch (Exception e) {
+      LOG.log(Level.WARNING, "Annulation du consumer", e);
     } finally {
-      Files.deleteIfExists(temporary);
-    }
-  }
-
-  public int runOnce() throws IOException, InterruptedException, WriterException {
-    List<Patient> patients = fetch();
-    int created = 0;
-    for (Patient patient : patients) if (generate(patient)) created++;
-    removeOrphans(patients);
-    return created;
-  }
-
-  private void removeOrphans(List<Patient> patients) throws IOException {
-    // Une liste vide peut signaler une anomalie : conserver tous les fichiers.
-    if (patients.isEmpty()) return;
-    Set<java.math.BigInteger> ids = new HashSet<>();
-    for (Patient patient : patients) ids.add(java.math.BigInteger.valueOf(patient.id()));
-    Path root = config.directory().resolve("patient");
-    if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) return;
-    try (var entries = Files.newDirectoryStream(root)) {
-      for (Path entry : entries) {
-        String name = entry.getFileName().toString();
-        if (!name.matches("[0-9]+")
-            || !Files.isDirectory(entry, LinkOption.NOFOLLOW_LINKS)
-            || ids.contains(new java.math.BigInteger(name))) continue;
-        // Ne pas suivre les liens symboliques vers des fichiers extérieurs au CDN.
-        Files.walkFileTree(
-            entry,
-            new SimpleFileVisitor<Path>() {
-              @Override
-              public FileVisitResult visitFile(Path file, BasicFileAttributes attrs)
-                  throws IOException {
-                Files.delete(file);
-                return FileVisitResult.CONTINUE;
-              }
-
-              @Override
-              public FileVisitResult postVisitDirectory(Path directory, IOException error)
-                  throws IOException {
-                if (error != null) throw error;
-                Files.delete(directory);
-                return FileVisitResult.CONTINUE;
-              }
-            });
+      if (connection != null) {
+        try {
+          connection.close(5000);
+        } catch (Exception e) {
+          connection.abort();
+        }
       }
     }
+    LOG.info("Consumer arrêté ; connexion RabbitMQ fermée.");
   }
 
   public static void main(String[] args) {
     if (Arrays.asList(args).contains("--help")) {
-      System.out.println(
-          "--api-url URL_JAVA --directory REPERTOIRE --php-url URL_PHP [--interval-seconds 30]"
-              + " [--once] ; clé dans SANTE_API_TOKEN");
+      System.out.println("--directory REPERTOIRE --php-url URL [--queue patients] [--amqp-url URL]"
+          + " ; URL secrète de préférence dans SANTE_RABBITMQ_URL. Rattrapage : patient-qr-sync.jar.");
       return;
     }
     try {
-      var config = WorkerConfig.parse(args, System.getenv("SANTE_API_TOKEN"));
-      var worker = new PatientQrWorker(config);
-      do {
+      var config = ConsumerConfig.parse(args, System.getenv());
+      var stopped = new CountDownLatch(1);
+      try (var worker = new PatientQrWorker(new QrGenerator(config.directory(), config.phpUrl()))) {
+        Thread hook = new Thread(() -> {
+          worker.close();
+          stopped.countDown();
+        }, "qrgen-shutdown");
+        Runtime.getRuntime().addShutdownHook(hook);
         try {
-          System.out.println(worker.runOnce() + " code(s) QR créé(s).");
-        } catch (IOException | WriterException e) {
-          if (config.once()) throw e;
-          System.err.println(
-              "Synchronisation interrompue : " + e.getMessage() + " ; nouvel essai au prochain cycle.");
+          worker.start(config);
+          stopped.await();
+        } finally {
+          try { Runtime.getRuntime().removeShutdownHook(hook); }
+          catch (IllegalStateException ignored) { /* arrêt JVM en cours */ }
         }
-        if (config.once()) break;
-        Thread.sleep(config.intervalSeconds() * 1000);
-      } while (!Thread.currentThread().isInterrupted());
+      }
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
     } catch (Exception e) {
-      System.err.println("Erreur : " + e.getMessage());
+      // Les exceptions de connexion peuvent contenir l'URL et ses identifiants.
+      LOG.severe("Démarrage du consumer impossible (" + e.getClass().getSimpleName() + ").");
       System.exit(1);
     }
   }

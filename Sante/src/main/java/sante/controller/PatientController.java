@@ -35,7 +35,10 @@ public class PatientController {
 
   @UrlMapping("/patients")
   public ModelView listerPatient(HttpServletRequest request) {
+    Object warning = request.getSession().getAttribute("patientWarning");
+    request.getSession().removeAttribute("patientWarning");
     return new ModelView("/WEB-INF/views/listePatient")
+        .addObject("warning", warning)
         .addObject("patients", Application.get(request).patients.getAllPatients());
   }
 
@@ -67,7 +70,19 @@ public class PatientController {
   @UrlMapping(value = "/patients/save", httpMethod = UrlHTTPMethod.POST)
   public ModelView save(Long id, PatientDto dto, HttpServletRequest request) {
     try {
-      Application.get(request).patients.save(id, dto);
+      var application = Application.get(request);
+      long savedId = application.patients.save(id, dto);
+      if (id == null) {
+        try {
+          application.messages.send(application.messages.patientQueue(), Long.toString(savedId));
+        } catch (org.springframework.amqp.AmqpException e) {
+          // La transaction SQL est déjà validée : ne pas inviter à créer un doublon.
+          request.getServletContext().log(
+              "Patient " + savedId + " enregistré ; publication RabbitMQ échouée.", e);
+          request.getSession().setAttribute("patientWarning",
+              "Patient enregistré. La génération du QR est différée ; le programme de rattrapage pourra le créer.");
+        }
+      }
       return ModelView.redirect("/patients");
     } catch (IllegalArgumentException e) {
       dto.setPassword(null);

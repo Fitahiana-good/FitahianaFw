@@ -38,8 +38,9 @@ class PatientServiceTest {
 
   @Test
   void createsLinkedPatientWithNormalizedEmailAndHashedPassword() throws Exception {
-    patients.save(null, dto("  Aina  ", " AINA@example.test ", "long-password-123"));
+    long createdId = patients.save(null, dto("  Aina  ", " AINA@example.test ", "long-password-123"));
     var patient = patients.getAllPatients().get(0);
+    assertEquals(patient.getId(), createdId);
     assertEquals("Aina", patient.getNom());
     assertEquals("aina@example.test", patient.getEmail());
     assertEquals("patient", patient.getRole());

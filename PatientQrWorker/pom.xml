@@ -10,19 +10,10 @@
     </properties>
     <dependencies>
         <dependency>
-            <groupId>com.fasterxml.jackson.core</groupId>
-            <artifactId>jackson-databind</artifactId>
-            <version>2.18.2</version>
+            <groupId>sante</groupId><artifactId>QrCommon</artifactId><version>1.0-SNAPSHOT</version>
         </dependency>
         <dependency>
-            <groupId>com.google.zxing</groupId>
-            <artifactId>core</artifactId>
-            <version>3.5.3</version>
-        </dependency>
-        <dependency>
-            <groupId>com.google.zxing</groupId>
-            <artifactId>javase</artifactId>
-            <version>3.5.3</version>
+            <groupId>com.rabbitmq</groupId><artifactId>amqp-client</artifactId><version>5.25.0</version>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>

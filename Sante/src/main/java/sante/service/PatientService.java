@@ -23,11 +23,11 @@ public class PatientService {
     return repository.findPatient(id);
   }
 
-  public void save(Long id, PatientDto dto) {
+  public long save(Long id, PatientDto dto) {
     String error = PatientHelper.validate(dto, id == null);
     if (error != null) throw new IllegalArgumentException(error);
     PatientHelper.normalize(dto);
-    if (id == null) repository.createPatient(dto, hasher.hash(dto.getPassword()));
+    if (id == null) return repository.createPatient(dto, hasher.hash(dto.getPassword()));
     else if (!repository.updatePatient(
         id,
         dto,
@@ -35,6 +35,7 @@ public class PatientService {
             ? null
             : hasher.hash(dto.getPassword())))
       throw new IllegalArgumentException("Patient introuvable.");
+    return id;
   }
 
   public boolean delete(long id) {

@@ -35,4 +35,9 @@ public class ApplicationListener implements ServletContextListener {
     String value = System.getenv(name);
     return value == null ? fallback : value;
   }
+
+  public void contextDestroyed(ServletContextEvent event) {
+    var application = (Application) event.getServletContext().getAttribute(Application.KEY);
+    if (application != null) application.close();
+  }
 }

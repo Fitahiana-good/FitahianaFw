@@ -66,7 +66,7 @@ public class UtilisateurRepository {
     }
   }
 
-  public void createPatient(PatientDto dto, String hash) {
+  public long createPatient(PatientDto dto, String hash) {
     try (var c = db.open()) {
       c.setAutoCommit(false);
       try {
@@ -76,6 +76,7 @@ public class UtilisateurRepository {
           s.executeUpdate();
         }
         c.commit();
+        return id;
       } catch (SQLException e) {
         c.rollback();
         throw e;

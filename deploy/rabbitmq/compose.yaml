@@ -1,0 +1,20 @@
+services:
+  rabbitmq:
+    image: rabbitmq:4.2.0-management
+    hostname: sante-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${SANTE_RABBITMQ_USER:-sante}
+      RABBITMQ_DEFAULT_PASS: ${SANTE_RABBITMQ_PASSWORD:?Définir SANTE_RABBITMQ_PASSWORD}
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+volumes:
+  rabbitmq-data:

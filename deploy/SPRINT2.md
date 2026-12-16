@@ -10,7 +10,7 @@ Les changements utilisent le mini framework existant. Une réponse explicite `Js
 mvn verify
 ```
 
-Artefacts : `Sante/target/Sante.war` et `PatientQrWorker/target/patient-qr-worker.jar`.
+Artefacts : `Sante/target/Sante.war` et `standalone/synchro/target/patient-qr-sync.jar` (programme de synchronisation depuis le Sprint 3). Le consumer RabbitMQ est décrit dans [SPRINT3.md](SPRINT3.md).
 
 ## 2. Tomcat : base, clé API et CDN
 
@@ -87,14 +87,14 @@ Apache doit pouvoir lire et traverser le répertoire QR. Le CDN interdit le list
 ## 6. Lancer le programme autonome et consulter la fiche Java
 
 ```sh
-java -jar PatientQrWorker/target/patient-qr-worker.jar \
+java -jar standalone/synchro/target/patient-qr-sync.jar \
   --api-url http://localhost:8080/Sante \
   --directory "$SANTE_QR_ROOT" \
   --php-url http://localhost:7777 \
   --interval-seconds 30
 ```
 
-Créer un patient depuis le compte médecin. Le programme récupère la liste toutes les 30 secondes et crée les QR manquants. Le [guide du programme](../PatientQrWorker/README.md) détaille les options et le mode `--once`.
+Créer un patient depuis le compte médecin. Le programme récupère la liste toutes les 30 secondes et crée les QR manquants. Le [guide du programme](../standalone/synchro/README.md) détaille les options et le mode `--once`.
 
 Depuis le Sprint 2 bis, cette même liste sert aussi à supprimer les dossiers numériques des patients absents de l'API. Aucun nettoyage n'a lieu si l'API échoue, renvoie une réponse invalide ou une liste vide.
 

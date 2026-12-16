@@ -9,3 +9,5 @@
 .env
 .env.*
 **/__pycache__/
+.local/
+erl_crash.dump

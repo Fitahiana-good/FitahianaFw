@@ -93,6 +93,8 @@ def main():
                        SANTE_DB_URL="jdbc:h2:file:" + str(base / "data/sante"), SANTE_DB_USER="sa", SANTE_DB_PASSWORD="",
                        SANTE_ADMIN_EMAIL="doctor@example.test", SANTE_ADMIN_PASSWORD=password,
                        SANTE_API_TOKEN=token, SANTE_API_BASE_URL=api, SANTE_CDN_BASE_URL=cdn,
+                       # Le parcours historique teste le rattrapage sans dépendre du broker.
+                       SANTE_RABBITMQ_HOST="127.0.0.1", SANTE_RABBITMQ_PORT=str(free_port()),
                        SANTE_QR_ROOT=str(qr_root), SANTE_PHP_ROOT=str(ROOT / "PatientPortal/public"))
             server = start([str(tomcat / "bin/catalina.sh"), "run"], env, "tomcat")
             wait_until(lambda: request(api + "/login"), "Tomcat")
@@ -137,7 +139,7 @@ def main():
             first = create_patient("Aina <script>test</script>")
             ident = first["id"]
             assert json.loads(request(api + f"/api/patients/findById?id={ident}", token=token)[0]) == first
-            command = [java, "-jar", str(ROOT / "PatientQrWorker/target/patient-qr-worker.jar"), "--api-url", api, "--directory", str(qr_root), "--php-url", php]
+            command = [java, "-jar", str(ROOT / "standalone/synchro/target/patient-qr-sync.jar"), "--api-url", api, "--directory", str(qr_root), "--php-url", php]
             subprocess.run(command + ["--once"], env=env, check=True)
             image_path = qr_root / f"patient/{ident}/qrcode/{ident}-qrcode.jpeg"
             image = image_path.read_bytes()

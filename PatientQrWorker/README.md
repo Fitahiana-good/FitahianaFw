@@ -1,42 +1,20 @@
-# Programme autonome de génération des QR patients
+# QR generator — consumer RabbitMQ (Sprint 3)
 
-Java 17+, indépendant de Tomcat et de la base de données. Le programme lit l'API JSON du module `Sante`, puis produit des JPEG avec ZXing.
+Programme Java 17 autonome qui écoute la file durable `patients`, avec acquittement manuel et prélecture limitée à un message. Il ne consulte pas l’API et ne supprime aucun fichier.
 
 ```sh
-# Depuis la racine du dépôt
 mvn -pl PatientQrWorker -am verify
-
-# SANTE_API_TOKEN doit contenir le même secret que celui de Tomcat.
+# Définir SANTE_RABBITMQ_URL dans l’environnement si les paramètres locaux ne conviennent pas.
 java -jar PatientQrWorker/target/patient-qr-worker.jar \
-  --api-url http://localhost:8080/Sante \
-  --directory /chemin/absolu/qr \
-  --php-url http://localhost:7777 \
-  --interval-seconds 30
+  --directory /chemin/absolu/qr --php-url http://localhost:7777
 ```
 
-- `--directory` : répertoire racine des images, correspondant au `DocumentRoot` du CDN Apache.
-- `--php-url` : origine HTTP(S) du portail PHP ; le QR contient `{phpUrl}/patient/{id}`.
-- `--api-url` : racine de l'application Java, sans `/api/patients/getAll`.
-- `--interval-seconds` : délai entre deux cycles, 30 secondes par défaut, de 1 à 86400 secondes.
-- `--once` : un seul cycle, puis arrêt. Une erreur produit un code de sortie non nul.
-- `--help` : afficher l'aide.
+Options : `--directory` et `--php-url` obligatoires, `--queue patients`, `--amqp-url URL`, `--help`. Préférer `SANTE_RABBITMQ_URL` à la ligne de commande pour les identifiants. Par défaut : `amqp://guest:guest@127.0.0.1:5672/%2f`. `SANTE_RABBITMQ_QUEUE` permet aussi de choisir la file.
 
-Chaque patient est reçu dans une structure `Patient(id, nom, email)`. Le programme crée :
+Le corps UTF-8 contient uniquement l’identifiant positif du patient, par exemple `42`. Il est affiché sur la sortie standard. Le QR JPEG encode `{phpUrl}/patient/42` et est écrit dans `{directory}/patient/42/qrcode/42-qrcode.jpeg` avec le module partagé `standalone/qrcommun`.
 
-```text
-{directory}/patient/{id}/qrcode/{id}-qrcode.jpeg
-```
+Le message est acquitté après la génération, ou si le fichier existe déjà. Un message invalide est acquitté et ignoré. Une erreur de génération est journalisée et le message est rejeté sans remise en file pour éviter une boucle permanente ; le programme de rattrapage reconstruira le QR. La connexion rétablit automatiquement les consumers après une coupure du broker ; un échec de connexion initial termine le programme avec un code non nul.
 
-Un fichier présent est conservé, même si le nom ou le mail change. L'image encode seulement l'URL PHP ; la fiche charge les informations actuelles depuis Java. Un changement de l'URL PHP nécessite de supprimer explicitement les images concernées pour les régénérer.
+Ctrl+C ou SIGTERM attend la fin du traitement en cours, annule le consumer et ferme la connexion. Un message non acquitté est remis en file par RabbitMQ. Les fichiers présents ne sont pas réécrits, ce qui rend les redéliveries sans effet supplémentaire.
 
-Les images sont écrites dans un fichier temporaire du même répertoire, puis publiées par renommage. Les JPEG sont lisibles par Apache (`0644` sur les systèmes POSIX) ; le processus Apache doit aussi pouvoir traverser tous les répertoires parents. Les fichiers temporaires ne sont pas servis par le VirtualHost fourni.
-
-## Sprint 2 bis — synchronisation du CDN
-
-Chaque cycle effectue un seul appel `getAll()`. La liste reçue sert à générer les QR manquants, puis à supprimer récursivement les dossiers `${directory}/patient/{id}` dont l'identifiant n'existe plus dans cette liste. Seuls les dossiers aux noms entièrement numériques sont concernés ; les fichiers et les autres noms sont conservés. Les liens symboliques ne sont pas suivis.
-
-Si l'appel API échoue, si la réponse est invalide ou si la liste est vide, aucun dossier n'est supprimé. La protection sur liste vide conserve donc aussi les QR si tous les patients ont été supprimés dans l'application. Un échec de génération interrompt également le cycle avant le nettoyage.
-
-En mode périodique, une erreur HTTP ou d'écriture est signalée et le programme réessaie au cycle suivant. L'URL PHP d'un patient supprimé répond 404. Arrêter le programme avec Ctrl+C.
-
-Le jeton d'API est lu dans `SANTE_API_TOKEN`, sans être passé sur la ligne de commande ni inclus dans le QR. Ne partager le secret qu'avec les processus Tomcat, PHP et le générateur.
+La synchronisation périodique du Sprint 2B est désormais dans [standalone/synchro](../standalone/synchro/README.md). Configuration complète et vérification avec un vrai broker : [Sprint 3](../deploy/SPRINT3.md).
