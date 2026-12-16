@@ -7,6 +7,7 @@ import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
 import java.io.IOException;
 import java.net.http.*;
 import java.nio.file.*;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Duration;
 import java.util.*;
 
@@ -83,9 +84,47 @@ public class PatientQrWorker {
   }
 
   public int runOnce() throws IOException, InterruptedException, WriterException {
+    List<Patient> patients = fetch();
     int created = 0;
-    for (Patient patient : fetch()) if (generate(patient)) created++;
+    for (Patient patient : patients) if (generate(patient)) created++;
+    removeOrphans(patients);
     return created;
+  }
+
+  private void removeOrphans(List<Patient> patients) throws IOException {
+    // Une liste vide peut signaler une anomalie : conserver tous les fichiers.
+    if (patients.isEmpty()) return;
+    Set<java.math.BigInteger> ids = new HashSet<>();
+    for (Patient patient : patients) ids.add(java.math.BigInteger.valueOf(patient.id()));
+    Path root = config.directory().resolve("patient");
+    if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) return;
+    try (var entries = Files.newDirectoryStream(root)) {
+      for (Path entry : entries) {
+        String name = entry.getFileName().toString();
+        if (!name.matches("[0-9]+")
+            || !Files.isDirectory(entry, LinkOption.NOFOLLOW_LINKS)
+            || ids.contains(new java.math.BigInteger(name))) continue;
+        // Ne pas suivre les liens symboliques vers des fichiers extérieurs au CDN.
+        Files.walkFileTree(
+            entry,
+            new SimpleFileVisitor<Path>() {
+              @Override
+              public FileVisitResult visitFile(Path file, BasicFileAttributes attrs)
+                  throws IOException {
+                Files.delete(file);
+                return FileVisitResult.CONTINUE;
+              }
+
+              @Override
+              public FileVisitResult postVisitDirectory(Path directory, IOException error)
+                  throws IOException {
+                if (error != null) throw error;
+                Files.delete(directory);
+                return FileVisitResult.CONTINUE;
+              }
+            });
+      }
+    }
   }
 
   public static void main(String[] args) {
@@ -104,7 +143,7 @@ public class PatientQrWorker {
         } catch (IOException | WriterException e) {
           if (config.once()) throw e;
           System.err.println(
-              "Génération interrompue : " + e.getMessage() + " ; nouvel essai au prochain cycle.");
+              "Synchronisation interrompue : " + e.getMessage() + " ; nouvel essai au prochain cycle.");
         }
         if (config.once()) break;
         Thread.sleep(config.intervalSeconds() * 1000);

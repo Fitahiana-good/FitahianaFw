@@ -10,6 +10,7 @@ import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -68,6 +69,83 @@ class PatientQrWorkerTest {
       assertEquals(0, worker.runOnce());
       status.set(503);
       assertThrows(java.io.IOException.class, worker::fetch);
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
+  void synchronizesWithOneApiCallAndProtectsFilesWhenApiIsEmptyOrInvalid() throws Exception {
+    var body = new AtomicReference<>("[{\"id\":7,\"nom\":\"Aina\",\"email\":\"a@example.test\"}]");
+    var status = new AtomicInteger(200);
+    var calls = new AtomicInteger();
+    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    server.createContext(
+        "/Sante/api/patients/getAll",
+        exchange -> {
+          calls.incrementAndGet();
+          byte[] bytes = body.get().getBytes(StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(status.get(), bytes.length);
+          try (var stream = exchange.getResponseBody()) {
+            stream.write(bytes);
+          }
+        });
+    server.start();
+    try {
+      var worker = new PatientQrWorker(
+          config(URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/Sante")));
+      worker.generate(new Patient(42, "Ancien", "ancien@example.test"));
+      Path active = directory.resolve("patient/7/qrcode/7-qrcode.jpeg");
+      Path orphan = directory.resolve("patient/42");
+      Path ignored = directory.resolve("patient/notes/keep.txt");
+      Files.createDirectories(ignored.getParent());
+      Files.writeString(ignored, "conserver");
+      Path numericFile = directory.resolve("patient/99");
+      Files.writeString(numericFile, "conserver aussi");
+      Path outside = directory.resolve("outside/keep.txt");
+      Files.createDirectories(outside.getParent());
+      Files.writeString(outside, "extérieur");
+      Files.createSymbolicLink(orphan.resolve("external"), outside.getParent());
+      Path linkedPatient = directory.resolve("patient/100");
+      Files.createSymbolicLink(linkedPatient, outside.getParent());
+      Path paddedActive = directory.resolve("patient/007");
+      Files.createDirectories(paddedActive);
+
+      assertEquals(1, worker.runOnce());
+      assertEquals(1, calls.get());
+      assertTrue(Files.exists(active));
+      assertFalse(Files.exists(orphan));
+      assertTrue(Files.exists(ignored));
+      assertTrue(Files.exists(numericFile));
+      assertTrue(Files.exists(outside));
+      assertTrue(Files.isSymbolicLink(linkedPatient));
+      assertTrue(Files.isDirectory(paddedActive));
+      byte[] original = Files.readAllBytes(active);
+      assertEquals(0, worker.runOnce());
+      assertEquals(2, calls.get());
+      assertArrayEquals(original, Files.readAllBytes(active));
+
+      worker.generate(new Patient(42, "Ancien", "ancien@example.test"));
+      body.set("[]");
+      assertEquals(0, worker.runOnce());
+      assertEquals(3, calls.get());
+      assertTrue(Files.exists(orphan));
+      status.set(503);
+      assertThrows(java.io.IOException.class, worker::runOnce);
+      assertEquals(4, calls.get());
+      assertTrue(Files.exists(orphan));
+      status.set(200);
+      for (String invalid : new String[] {"invalid-json", "null", "[null]", "[{\"id\":0}]"}) {
+        body.set(invalid);
+        int before = calls.get();
+        assertThrows(java.io.IOException.class, worker::runOnce);
+        assertEquals(before + 1, calls.get());
+        assertTrue(Files.exists(orphan));
+        assertArrayEquals(original, Files.readAllBytes(active));
+      }
+      server.stop(0);
+      assertThrows(java.io.IOException.class, worker::runOnce);
+      assertTrue(Files.exists(orphan));
     } finally {
       server.stop(0);
     }

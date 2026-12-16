@@ -96,6 +96,8 @@ java -jar PatientQrWorker/target/patient-qr-worker.jar \
 
 Créer un patient depuis le compte médecin. Le programme récupère la liste toutes les 30 secondes et crée les QR manquants. Le [guide du programme](../PatientQrWorker/README.md) détaille les options et le mode `--once`.
 
+Depuis le Sprint 2 bis, cette même liste sert aussi à supprimer les dossiers numériques des patients absents de l'API. Aucun nettoyage n'a lieu si l'API échoue, renvoie une réponse invalide ou une liste vide.
+
 La fiche Java construit son image avec `CdnUrlBuilder` :
 
 ```text

@@ -31,6 +31,12 @@ Un fichier présent est conservé, même si le nom ou le mail change. L'image en
 
 Les images sont écrites dans un fichier temporaire du même répertoire, puis publiées par renommage. Les JPEG sont lisibles par Apache (`0644` sur les systèmes POSIX) ; le processus Apache doit aussi pouvoir traverser tous les répertoires parents. Les fichiers temporaires ne sont pas servis par le VirtualHost fourni.
 
-En mode périodique, une erreur HTTP ou d'écriture est signalée et le programme réessaie au cycle suivant. Les fichiers des patients supprimés ne sont pas effacés automatiquement ; leur URL PHP répond 404. Arrêter le programme avec Ctrl+C.
+## Sprint 2 bis — synchronisation du CDN
+
+Chaque cycle effectue un seul appel `getAll()`. La liste reçue sert à générer les QR manquants, puis à supprimer récursivement les dossiers `${directory}/patient/{id}` dont l'identifiant n'existe plus dans cette liste. Seuls les dossiers aux noms entièrement numériques sont concernés ; les fichiers et les autres noms sont conservés. Les liens symboliques ne sont pas suivis.
+
+Si l'appel API échoue, si la réponse est invalide ou si la liste est vide, aucun dossier n'est supprimé. La protection sur liste vide conserve donc aussi les QR si tous les patients ont été supprimés dans l'application. Un échec de génération interrompt également le cycle avant le nettoyage.
+
+En mode périodique, une erreur HTTP ou d'écriture est signalée et le programme réessaie au cycle suivant. L'URL PHP d'un patient supprimé répond 404. Arrêter le programme avec Ctrl+C.
 
 Le jeton d'API est lu dans `SANTE_API_TOKEN`, sans être passé sur la ligne de commande ni inclus dans le QR. Ne partager le secret qu'avec les processus Tomcat, PHP et le générateur.
